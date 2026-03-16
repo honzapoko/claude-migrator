@@ -1,0 +1,164 @@
+# ADEHADE.CZ — Setup Guide
+# Static site with Decap CMS admin panel
+# ═══════════════════════════════════════════════════════════
+
+## WHAT YOU GET WHEN THIS IS DONE
+- adehade.cz — your live static site (unhackable)
+- adehade.cz/admin — login page for you and your assistant
+- Every time someone saves an article in /admin, the site
+  rebuilds automatically on Cloudflare in ~30 seconds
+- FREE — GitHub Free + Cloudflare Pages Free
+
+## SECURITY
+- Login is GitHub OAuth — no password stored on site
+- Enable 2FA on your GitHub account (Settings → Password and
+  authentication → Enable two-factor authentication)
+- Only GitHub accounts you explicitly invite can log in
+
+═══════════════════════════════════════════════════════════
+## STEP 1 — Create GitHub repository
+═══════════════════════════════════════════════════════════
+
+1. Go to github.com and log in
+2. Click the + button (top right) → New repository
+3. Name it: adehade-site
+4. Set to PRIVATE (important for security)
+5. Click "Create repository"
+6. On the next page, click "Upload files"
+7. Upload ALL files from this ZIP (drag the whole folder contents)
+8. Click "Commit changes"
+
+═══════════════════════════════════════════════════════════
+## STEP 2 — Connect Cloudflare Pages to GitHub
+═══════════════════════════════════════════════════════════
+
+1. Go to dash.cloudflare.com
+2. Click "Workers & Pages" → "Create" → "Pages" tab
+3. Click "Connect to Git" (NOT "Upload assets" — that was before)
+4. Authorize Cloudflare to access your GitHub
+5. Select your "adehade-site" repository
+6. In "Build settings":
+   - Framework preset: None
+   - Build command: python3 build.py
+   - Build output directory: _site
+7. Click "Save and Deploy"
+
+Cloudflare will now build your site automatically every time
+you push changes to GitHub (including from the /admin panel).
+
+Your site will be live at: adehade-site.pages.dev
+Then you can add your custom domain adehade.cz in the
+"Custom domains" tab.
+
+═══════════════════════════════════════════════════════════
+## STEP 3 — Set up the /admin login (OAuth)
+═══════════════════════════════════════════════════════════
+
+The /admin panel needs GitHub OAuth to work. The easiest
+free way is to deploy a tiny auth worker called sveltia-cms-auth.
+
+3a. Create GitHub OAuth App:
+   - Go to github.com → Settings → Developer settings
+     → OAuth Apps → New OAuth App
+   - Application name: Adehade CMS
+   - Homepage URL: https://adehade.cz
+   - Authorization callback URL:
+     https://sveltia-cms-auth.YOUR_WORKER.workers.dev/callback
+     (you'll get this URL in step 3b — come back and update it)
+   - Click Register application
+   - Copy the Client ID
+   - Click "Generate a new client secret" and copy it
+
+3b. Deploy the auth worker on Cloudflare:
+   - Go to dash.cloudflare.com → Workers & Pages → Create
+   - Click Workers tab → Create Worker
+   - Name it: sveltia-cms-auth
+   - Click Deploy, then "Edit code"
+   - Replace all code with the contents from:
+     https://github.com/sveltia/sveltia-cms-auth
+     (copy the worker.js file content)
+   - Click "Save and Deploy"
+   - Go to Settings → Variables → Add:
+       GITHUB_CLIENT_ID = (your client ID from 3a)
+       GITHUB_CLIENT_SECRET = (your client secret from 3a)
+   - Your worker URL will be:
+     https://sveltia-cms-auth.YOUR_SUBDOMAIN.workers.dev
+
+3c. Update admin/config.yml:
+   - Open admin/config.yml in GitHub
+   - Replace YOUR_GITHUB_USERNAME with your actual username
+   - Replace YOUR_WORKER with your worker subdomain
+   - Commit the change — site rebuilds automatically
+
+3d. Go back to the GitHub OAuth App (step 3a) and update
+    the callback URL with your actual worker URL.
+
+═══════════════════════════════════════════════════════════
+## STEP 4 — Invite your assistant
+═══════════════════════════════════════════════════════════
+
+1. Go to your GitHub repo → Settings → Collaborators
+2. Click "Add people"
+3. Enter your assistant's GitHub username or email
+4. Set role: Write
+5. They accept the invitation via email
+6. They can now log into adehade.cz/admin with their
+   GitHub account and write/edit articles
+
+═══════════════════════════════════════════════════════════
+## DAILY USAGE — How to add an article
+═══════════════════════════════════════════════════════════
+
+1. Go to adehade.cz/admin
+2. Click "Log in with GitHub"
+3. Click "Články" → "New Články"
+4. Fill in: title, date, category, content (rich text editor)
+5. Click "Publish" (top right)
+6. Wait ~30 seconds
+7. Article is live on adehade.cz ✅
+
+═══════════════════════════════════════════════════════════
+## ADDING IMAGES
+═══════════════════════════════════════════════════════════
+
+Option A — In the article editor:
+  Click the image icon in the toolbar → Upload image
+  Images are saved to public/wp-content/uploads/ in GitHub
+
+Option B — For existing WordPress images:
+  Upload your wp-content folder to GitHub in:
+  public/wp-content/uploads/
+  They will be available at /wp-content/uploads/filename.jpg
+
+═══════════════════════════════════════════════════════════
+## FOR EACH NEW SITE (replicate this setup)
+═══════════════════════════════════════════════════════════
+
+1. Run the Streamlit migrator to generate a new ZIP
+2. Create a new GitHub repo (e.g. "other-site")
+3. Upload the ZIP contents
+4. Create a new Cloudflare Pages project connected to that repo
+5. Update admin/config.yml with the new repo name
+6. Done — same /admin workflow for every site
+
+The sveltia-cms-auth worker can be REUSED across all sites —
+you only need to set it up once.
+
+═══════════════════════════════════════════════════════════
+## TROUBLESHOOTING
+═══════════════════════════════════════════════════════════
+
+Site not rebuilding after save?
+→ Check Cloudflare Pages → your project → Deployments tab
+  for error messages
+
+/admin shows blank page?
+→ Check that admin/config.yml has the correct repo name
+  and base_url
+
+Login button doesn't work?
+→ Check that the callback URL in your GitHub OAuth App
+  matches your worker URL exactly
+
+Article saved but not showing?
+→ Cloudflare build takes ~30 seconds. Wait and refresh.
